@@ -95,6 +95,38 @@ class TestTransactionsProducerCreate:
         balance = Balance.objects.get(user=user, commodity=commodity)
         assert balance.volume == request_data["volume"]
 
+    @pytest.mark.parametrize("location", [TransactionLocation.FILE, TransactionLocation.QR])
+    def test_location_file_larger_than_django_memory_default(
+        self, location: TransactionLocation, client: APIClient, mock_default_storage: MagicMock
+    ) -> None:
+        # Arrange: a 3 MB GeoJSON, above Django's 2.5 MB in-memory default
+        user = UserFactory.create()
+        commodity = CommodityFactory.create()
+
+        feature = {"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [11.5, 3.5]}}
+        features = [feature] * (3 * 1024 * 1024 // len(json.dumps(feature)) + 1)
+        content = json.dumps({"type": "FeatureCollection", "features": features}).encode()
+        assert len(content) > 3 * 1024 * 1024
+        location_file = io.BytesIO(content)
+        location_file.name = "large.geojson"
+
+        request_data = {
+            "commodity_id": str(commodity.id),
+            "volume": 1,
+            "location": location,
+            "location_file": location_file,
+            "is_buying_from_farmer": True,
+        }
+
+        client.login(user)
+
+        # Act
+        response = client.post(path=self.URL, data=request_data, format="multipart")
+
+        # Assert
+        assert response.status_code == HTTPStatus.OK, response.json()
+        mock_default_storage.save.assert_called_once()
+
     def test_recording_an_old_harvest(self, client: APIClient) -> None:
         # Arrange
         user = UserFactory.create()
