@@ -264,6 +264,14 @@ STORAGES = {
     },
 }
 
+# Uploads
+# ______________________________________________________________________________________________________________________
+
+# The request schemas take location files as `InMemoryUploadedFile`. Above Django's default of 2.5 MB an upload is
+# written to a temporary file instead and the request is refused, while the apps advertise 25 MB. Keep files of
+# that size in memory.
+FILE_UPLOAD_MAX_MEMORY_SIZE = env.int("FILE_UPLOAD_MAX_MEMORY_SIZE", default=25 * 1024 * 1024)
+
 # Security
 # ______________________________________________________________________________________________________________________
 
